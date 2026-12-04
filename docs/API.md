@@ -1,56 +1,64 @@
 # Plugin API (`POST /api/server/<route>`)
 
-JSON in, JSON out. Only the plugin calls this; browsers cannot (no cookies are read, and every request must be signed).
+JSON in, JSON out. Only the plugin calls this API. Every request is signed; browser cookies are not used.
 
 ## Signing
 
-Headers: `X-TS-Server`, `X-TS-Timestamp` (ms since epoch), `X-TS-Nonce` (random, single use), `X-TS-Signature`.
+Required headers: `X-TS-Server`, `X-TS-Timestamp` (milliseconds since epoch), `X-TS-Nonce` (random, single use), and `X-TS-Signature`.
 
-    signature = hex( HMAC-SHA256( secret, SERVER "\n" METHOD "\n" PATH "\n" TS_MS "\n" NONCE "\n" hex(SHA256(BODY)) ) )
+```text
+signature = hex(HMAC-SHA256(secret,
+  SERVER "\n" METHOD "\n" PATH "\n" TS_MS "\n" NONCE "\n" hex(SHA256(BODY))))
+```
 
-PATH is the request path (e.g. `/api/server/join`). Timestamp must be within 60 s. A nonce is accepted once.
-Body limit 256 KB; 1200 requests/min per server.
+The request path must match exactly (for example, `/api/server/join`). Timestamps must be within 60 seconds and a nonce can only be accepted once. Requests are limited to 256 KB and 1,200 requests per minute per server.
 
 ## Responses
 
-    { "ok": true,  "data": {...}, "requestId": "..." }
-    { "ok": false, "error": { "code": "...", "message": "...", "fields"?: {...}, "retryAfterSeconds"?: n } }
+```json
+{ "ok": true, "data": {}, "requestId": "..." }
+{ "ok": false, "error": { "code": "...", "message": "...", "fields": {} } }
+```
 
-The plugin keeps work for retry on network errors, 401, 429 and 5xx, and drops it on other 4xx.
+The plugin retries network errors, `401`, `429`, and `5xx` responses. Other `4xx` responses are not retried.
 
 ## Routes
 
-| Route | Body | Purpose |
+| Route | Request fields | Purpose |
 |---|---|---|
-| `hello` | pluginVersion, serverVersion, onlineMode | heartbeat; returns secondsPerToken |
-| `events` | mcUuid | active/upcoming events with the player's event-token balance |
-| `eventsync` | mcUuids (up to 500), topSize (0-25) | running/upcoming events with their top holders, plus each given player's event-token balances |
-| `redeem` | mcUuid, code | redeem a voucher once; returns tokens, balance, tokenName |
-| `event` | action (create/update/enable/disable/delete/list/voucher/give), slug, ... | admin event management |
-| `join` | mcUuid, username | register/refresh a player; returns balance, linked, playtime |
-| `playtime` | block id, mcUuid, period, seconds | award tokens for a playtime block (idempotent) |
-| `balance` | mcUuid **or** username | balance and playtime |
-| `top` | limit (1-50) | leaderboard |
-| `history` | mcUuid, limit | last transactions |
-| `confirm` | mcUuid, username, onlineMode, code | `/rconfirmt`: link or reset confirmation |
-| `shop` | {} | catalog (never contains commands) |
-| `purchase` | mcUuid, productId, idempotencyKey | buy; price is read from the database, never from the request |
-| `rewards/claim` | onlineUuids, limit | lease rewards for players who are online |
-| `rewards/ack` | rewardId, outcome (DELIVERED/FAILED/UNCERTAIN/RELEASED), ... | report the delivery result |
-| `vote` | username, serviceName, idempotencyKey | a vote from a list site (via Votifier); pays tokens once per site per cooldown |
-| `vote/info` | {} | reward amount, cooldown and vote links for `/vote` |
-| `rank` | action (create/update/delete/setcmd/list/give/remove/info), name, displayName, priority, animated, lpGroup, kind, commands, username, actorName | ranks; give/remove return the grant/revoke commands (with `{player}`/`{uuid}` filled in) for the plugin to run |
-| `lb` | action (hide/unhide/ban/unban), username, actorName | leaderboard moderation for one player |
-| `webadmin` | action (add/remove/list), username, actorName | make a linked player a website admin, or remove them |
-| `admin` | action give/take/set, target, amount, idempotencyKey, actorName | in-game admin token change (audited) |
+| `hello` | `pluginVersion`, `serverVersion`, `onlineMode` | Heartbeat and token-earning interval |
+| `events` | `mcUuid` | Events and a player's event-token balance |
+| `eventsync` | `mcUuids` (up to 500), `topSize` (0-25) | Events, top holders, and balances |
+| `redeem` | `mcUuid`, `code` | Redeem a voucher once |
+| `event` | `action`, `slug`, action-specific fields | Administer events |
+| `join` | `mcUuid`, `username` | Register or refresh a player |
+| `playtime` | block id, `mcUuid`, period, seconds | Award a playtime block idempotently |
+| `balance` | `mcUuid` or `username` | Balance and playtime |
+| `top` | `limit` (1-50) | Leaderboard |
+| `history` | `mcUuid`, `limit` | Recent transactions |
+| `confirm` | `mcUuid`, `username`, `onlineMode`, `code` | Confirm account linking |
+| `shop` | `{}` | Shop catalog (does not include commands) |
+| `purchase` | `mcUuid`, `productId`, `idempotencyKey` | Purchase a product; price is read from the database |
+| `rewards/claim` | `onlineUuids`, `limit` | Lease rewards for online players |
+| `rewards/ack` | `rewardId`, `outcome`, result fields | Report reward delivery |
+| `vote` | `username`, `serviceName`, `idempotencyKey` | Process a vote once per site cooldown |
+| `vote/info` | `{}` | Vote reward, cooldown, and vote links |
+| `rank` | `action` and action-specific fields | Manage ranks and return grant/revoke commands |
+| `lb` | `action`, `username`, `actorName` | Leaderboard moderation |
+| `webadmin` | `action`, `username`, `actorName` | Manage website admins for linked players |
+| `admin` | action, target, amount, idempotency key, actor | Audited in-game balance adjustment |
+| `balances` | `limit` (1-10,000) | Bulk balances for offline-player placeholders |
 
-Routes with a slash (`rewards/claim`, `vote/info`) need the catch-all folder name `[...route]`; a plain `[route]` folder would return 404 for them.
+Routes containing slashes use the catch-all handler at `src/app/api/server/[...route]/route.ts`.
 
-In the Next.js app the whole thing is one file, `app/api/server/[...route]/route.ts`:
+## Bulk balances response
 
-    export const POST = (req: Request) =>
-      handleServerApi(getPrisma(), req, { secret: process.env.TOKENSTORE_SERVER_SECRET! });
+The `balances` route returns the richest accounts first:
 
-
-### `balances`
-Body `{"limit": 5000}` (1 to 10000). Answers `{"rows":[{"u":"<uuid>","b":<tokens>,"e":{"<event id>":<event tokens>}}]}`, richest first. Used by the plugin so placeholders can answer for offline players (AJLeaderboards).
+```json
+{
+  "rows": [
+    { "u": "<uuid>", "b": 42, "e": { "<event id>": 5 } }
+  ]
+}
+```

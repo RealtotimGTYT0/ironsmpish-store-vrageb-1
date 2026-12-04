@@ -1,46 +1,75 @@
-# Deploy: Neon (database) + Vercel (website and plugin API)
+# Deploy your TokenStore fork
 
-## 1. Database (Neon, free)
-1. Create a project at https://neon.com. Copy the **direct** connection string (not "pooled").
-2. On your PC, in `web/`, create `.env` from `.env.example` and paste it as `DATABASE_URL`.
-3. Create the tables and sample data (once, and again after updates that add migrations):
+The website can be deployed from a GitHub repository or fork. Keep `.env`, database credentials, and server secrets out of Git.
 
-       npm install
-       npx prisma migrate deploy
-       npx prisma db seed
+## Requirements
 
-## 2. Website (Vercel, free Hobby plan: non-commercial use only)
-1. Push the project to a GitHub repository (without `.env` and `node_modules`; `.gitignore` is included).
-2. https://vercel.com > Add New > Project > import the repo.
-3. **Root Directory: `web`**. Framework: Next.js (auto-detected). Build command: leave the default (`npm run build`).
-4. Environment Variables (all three):
-   - `DATABASE_URL` (the Neon string)
-   - `TOKENSTORE_SERVER_SECRET` (32+ random characters; the plugin needs the same value)
-   - `SITE_URL` (your Vercel address, e.g. `https://tokenstore.vercel.app`, no trailing slash)
-5. Deploy. Then open `https://YOUR-SITE/api/health`. It must say `"ok":true`. If not, it tells you which item is missing.
+- Node.js 22 or newer
+- PostgreSQL (Neon works)
+- A hosting provider that supports Next.js
 
-If you add a custom domain later, update `SITE_URL` and redeploy.
+## Database
 
-## 3. Minecraft server (`plugins/TokenStore/config.yml`)
-    api:
-      url: "https://YOUR-SITE"          # origin only
-      server-name: "main"
-      secret: "<same TOKENSTORE_SERVER_SECRET>"
-Restart the server. In the website's Admin page, "Connected servers" shows it after the first contact.
+1. Create a PostgreSQL database and copy its connection URL.
+2. Set `DATABASE_URL` in the deployment environment.
+3. Apply the Prisma migrations before serving the website:
 
-## 4. First admin
-Register on the site, link with `/rconfirmt <code>` in-game, then on your PC in `web/`:
+   ```bash
+   npm install
+   npm run db:migrate
+   ```
 
-       npm run admin:promote -- YourMinecraftName
+For local development, create `.env` at the repository root:
+
+```dotenv
+DATABASE_URL="postgresql://..."
+TOKENSTORE_SERVER_SECRET="at-least-32-random-characters"
+SITE_URL="http://localhost:3000"
+```
+
+Use the same `TOKENSTORE_SERVER_SECRET` on the website and the Minecraft server. Do not commit real secrets.
+
+## Deploy from GitHub
+
+1. Push your fork to GitHub and import that repository into your Next.js hosting provider.
+2. Use the repository root as the project root.
+3. Set `DATABASE_URL`, `TOKENSTORE_SERVER_SECRET`, and `SITE_URL` in the hosting provider's environment settings.
+4. Build with `npm run build` and deploy.
+5. Verify the deployment at `/api/health`.
+
+`SITE_URL` should be the full public site origin, with no trailing slash. Update it if you change domains.
+
+## Connect a Minecraft server
+
+In the plugin configuration, set the website origin and the matching server secret:
+
+```yaml
+api:
+  url: "https://your-store.example"
+  server-name: "main"
+  secret: "<same TOKENSTORE_SERVER_SECRET>"
+```
+
+The URL is the website origin only; do not append `/api`.
+
+## First administrator
+
+Register and link your Minecraft account, then run:
+
+```bash
+npm run admin:promote -- YourMinecraftName
+```
+
+## Discord invite
+
+An administrator can set the Discord invite from **Admin > Discord link**. The `/discord` route redirects to that invite and is used by the documentation's Discord buttons.
 
 ## Troubleshooting
-| Symptom | Fix |
+
+| Symptom | Check |
 |---|---|
-| Vercel build fails at `prisma generate` | Make sure Root Directory is `web`. |
-| `No Output Directory named "public"` | Framework Preset is "Other". Set it to Next.js (Settings > Build and Deployment), or keep `web/vercel.json`. |
-| `/api/health` says `database: cannot connect` | Wrong `DATABASE_URL`, or migrations not run. |
-| `/api/health` says `serverSecretSet: false` | `TOKENSTORE_SERVER_SECRET` missing or shorter than 32 characters. |
-| Forms say "Cross-site request blocked" | `SITE_URL` does not match the address in the browser. |
-| Plugin log: `invalid signature` | Secret or server name differs between plugin and Vercel. |
-| Plugin log: HTTP 404 | `api.url` contains a path, or the site is not deployed. |
-| First request after idle is slow | Neon wakes from sleep: normal on the free plan. |
+| `/api/health` cannot connect to the database | Check `DATABASE_URL` and apply migrations. |
+| `serverSecretSet` is false | Set `TOKENSTORE_SERVER_SECRET` to at least 32 characters. |
+| Cross-site request is blocked | Make sure `SITE_URL` matches the website origin. |
+| Plugin reports an invalid signature | Confirm the website secret and plugin secret/server name match. |
+| Plugin requests return 404 | Check that `api.url` is the site origin and the deployment is live. |
