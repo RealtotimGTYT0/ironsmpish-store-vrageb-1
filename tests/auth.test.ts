@@ -19,7 +19,7 @@ describe("registration", () => {
     expect(r.user.status).toBe("PENDING_LINK");
     expect(r.user.role).toBe("PLAYER");
     expect("passwordHash" in r.user).toBe(false);
-    expect(r.linkCode).toMatch(/^ABXMCTSP-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
+    expect(r.linkCode).toMatch(/^IRONSMP-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
 
     const row = await t.prisma.user.findUniqueOrThrow({ where: { id: r.user.id } });
     expect(row.passwordHash).toMatch(/^\$argon2id\$/);

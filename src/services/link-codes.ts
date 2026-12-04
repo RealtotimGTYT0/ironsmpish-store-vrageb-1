@@ -2,8 +2,8 @@ import { randomInt } from "node:crypto";
 import { sha256 } from "./sessions.ts";
 import { AppError } from "../lib/errors.ts";
 
-/** Every in-game code starts with this, e.g. ABXMCTSP-7K3Q-9XMD-2WPF. Players type /rconfirmt <code>. */
-export const LINK_CODE_PREFIX = "ABXMCTSP";
+/** Every in-game code starts with this, e.g. IRONSMP-7K3Q-9XMD-2WPF. Players type /rconfirmt <code>. */
+export const LINK_CODE_PREFIX = "IRONSMP";
 export const LINK_CODE_LENGTH = 12;
 export const LINK_CODE_TTL_MS = 15 * 60 * 1000;
 /** No 0/1/I/O: easy to read aloud and to type. 32 symbols => 60 bits of randomness. */

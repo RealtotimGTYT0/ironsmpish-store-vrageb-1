@@ -26,14 +26,14 @@ describe("link codes", () => {
     const codes = new Set(Array.from({ length: 200 }, generateLinkCode));
     expect(codes.size).toBe(200);
     const c = generateLinkCode();
-    expect(c.startsWith("ABXMCTSP-")).toBe(true);
+    expect(c.startsWith("IRONSMP-")).toBe(true);
     expect(normalizeLinkCode(c.toLowerCase().replace(/-/g, " "))).toBe(c);
     expect(normalizeLinkCode(`  ${c}  `)).toBe(c);
     expect(hashLinkCode(c.toLowerCase())).toBe(hashLinkCode(c));
   });
 
   it("reject anything that is not a code", () => {
-    for (const bad of ["", "hello", "ABXMCTSP", "ABXMCTSP-1234", "XXXXXXXX-AAAA-BBBB-CCCC", "ABXMCTSP-AAAA-BBBB-CCC0", "ABXMCTSP-AAAA-BBBB-CCCCD"]) {
+    for (const bad of ["", "hello", "IRONSMP", "IRONSMP-1234", "XXXXXXXX-AAAA-BBBB-CCCC", "IRONSMP-AAAA-BBBB-CCC0", "IRONSMP-AAAA-BBBB-CCCCD"]) {
       expect(() => normalizeLinkCode(bad)).toThrow();
     }
   });
@@ -177,7 +177,7 @@ describe("password reset via /rconfirmt", () => {
 
   it("gives no hint whether an account exists", async () => {
     const r = await requestPasswordReset(t.prisma, { username: uname() }, { ip: ip() });
-    expect(r.resetCode).toMatch(/^ABXMCTSP-/);
+    expect(r.resetCode).toMatch(/^IRONSMP-/);
     expect(await getResetStatus(t.prisma, r.resetCode)).toBe("INVALID");
     // Unlinked accounts get the same treatment.
     const pending = await register();

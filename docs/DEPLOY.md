@@ -34,6 +34,7 @@ Use the same `TOKENSTORE_SERVER_SECRET` on the website and the Minecraft server.
 1. Push your fork to GitHub and import that repository into your Next.js hosting provider.
 2. Use the repository root as the project root.
 3. Set `DATABASE_URL`, `TOKENSTORE_SERVER_SECRET`, and `SITE_URL` in the hosting provider's environment settings.
+   For this deployment, set `SITE_URL` to `https://ironsmp-web.vercel.app`.
 4. Build with `npm run build` and deploy.
 5. Verify the deployment at `/api/health`.
 
