@@ -63,3 +63,5 @@ Keep `TOKENSTORE_SERVER_SECRET` identical in the website and Minecraft plugin co
 | `npm run build` | Create a production build |
 | `npm run start` | Run the production build |
 | `npm run typecheck` | Check TypeScript types |
+- # aditional notes 
+- Please Credit me/[Realtotim]\+YT in ur website (optional) dm for plugin @yt_realtotim
